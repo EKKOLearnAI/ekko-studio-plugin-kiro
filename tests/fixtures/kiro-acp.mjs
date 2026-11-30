@@ -4,6 +4,15 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
+if (process.argv[2] === 'whoami') {
+  console.log(JSON.stringify({ account: { email: 'fixture@example.test' } }))
+  process.exit(0)
+}
+if (process.argv[2] === 'chat') {
+  assert.deepEqual(process.argv.slice(3), ['--agent-engine=v3', '--no-interactive', '/usage'])
+  console.log('Plan: Kiro Pro\nEstimated Usage (48 of 200 covered in plan)')
+  process.exit(0)
+}
 if (process.argv[2] === '--version') {
   console.log('kiro-cli 3.5.0')
   process.exit(0)

@@ -32,3 +32,7 @@ The relay translates native messages, images and tool results to Studio requests
 The plugin verifies that Kiro used the relay catalog before prompting. Scoped inference has been verified with the official Kiro CLI 3.5.0. Closing or cancelling the turn closes the relay and removes its profile directory. Studio supplies its transcript on later turns.
 
 The editors use Kiro’s existing native configuration format from the first install.
+
+## Agent management account and usage
+
+Kiro whoami identifies the native account. The native /usage command supplies credit usage. Management checks the activating Studio account and Profile before probing the native engine. The SDK validates the account and quota projections. Credentials and raw CLI diagnostics stay outside the response.

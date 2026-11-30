@@ -1,3 +1,5 @@
+import { kiroQuota } from './account.mjs'
+import { readCliJson, terminalAccount } from './sdk/harness/agent-account.mjs'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
@@ -370,6 +372,18 @@ export function apply(ctx) {
     agentApiVersion: 1,
     getStatus: run => manager.status(run.signal),
     management: {
+      async getAccount(run) {
+        checkOwner(run)
+        const engine = await getEngine()
+        if (!engine) return terminalAccount()
+        const status = await readCliJson(engine, ['whoami', '--format', 'json'], childEnvironment(), run.signal, [1])
+        return terminalAccount(loginCommand(engine), Boolean(status.account), typeof status.account?.email === 'string' ? status.account.email : undefined)
+      },
+      async getQuota(run) {
+        checkOwner(run)
+        const engine = await getEngine()
+        return engine ? kiroQuota(engine, run.signal) : { windows: [] }
+      },
       installGuideUrl: manifest.documentation,
       settings(run) { checkOwner(run); return { viewId: 'skills' } },
       ...(packageName() ? {
