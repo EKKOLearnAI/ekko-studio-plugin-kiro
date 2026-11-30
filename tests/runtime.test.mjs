@@ -121,3 +121,15 @@ test('detects the official signed-out binary and surfaces the native login state
   assert.equal((await definition.getStatus(ctx)).installed, true)
   assert.equal((await definition.modes.global.listModels(ctx)).status, 'auth_required')
 })
+
+test('reads native identity, credit ratio and plan from the selected engine', nativeFixture, async t => {
+  const { definition } = await setup(t)
+  const run = { identity: owner, signal: new AbortController().signal, lifecycle }
+  const account = await definition.management.getAccount(run)
+  assert.equal(account.label, 'fixture@example.test')
+  assert.match(account.terminalCommand, /KIRO_HOME/)
+  const usage = await definition.management.getQuota(run)
+  assert.equal(usage.plan, 'Kiro Pro')
+  assert.equal(usage.windows[0].usedPercent, 24)
+  await assert.rejects(definition.management.getQuota({ ...run, identity: { ...owner, profile: 'other' } }))
+})

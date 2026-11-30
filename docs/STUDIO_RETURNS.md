@@ -50,6 +50,9 @@ return { ok: false, content: '无法保存', error: '目标记录不存在' }
 | --- | --- |
 | getStatus | `{ installed, version, source?, path?, error? }` |
 | management.settings | `{ viewId, query? }`；必须是本插件声明的 agent-settings 视图；不要求注册任何全局侧栏入口。 |
+| management.getAccount | `{ signedIn, label?, plan?, expired?, canLogin?, loginMode?, terminalCommand?, terminalHint?, source?, checkedAt? }`；可选，禁止返回原始 token 或密钥。`loginMode:'terminal'` 可直接复用 Studio 内嵌终端抽屉。 |
+| management.getQuota | `{ windows, balanceText?, plan?, asOf?, checkedAt?, error? }`；可选，入参含 `refresh: boolean`。`windows` 项为 `{ id, label, usedPercent (0–100), resetsAt?, displayText? }`。 可选 dashboardUrl 打开供应商用量页；terminalCommand 和 terminalHint 供超级管理员在内嵌终端主动查看原生用量。 |
+| management.login | `{ start(ctx), poll(sessionId, ctx), submitInput?(sessionId, value, ctx), cancel?(sessionId, ctx) }`；可选，`start/poll/submitInput` 返回 `AgentLoginSession`（`{ id, mode, state, url?, code?, pasteCallback?, instructions?, user?, plan?, error? }`），`url` 必须为 HTTP(S)。 |
 | management.checkUpdate | `{ currentVersion, latestVersion, updateAvailable, message? }` |
 | management.upgrade | `{ installedVersion, message? }`；输入含 version/expectedVersion，插件自行处理引擎恢复。 |
 | management.remove | `Promise<void>`；只移除受管引擎，成功后 getStatus 必须返回 installed:false，保留源码、配置、凭证及会话数据。 |

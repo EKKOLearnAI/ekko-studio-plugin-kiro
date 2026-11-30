@@ -2,6 +2,8 @@
 
 Kiro CLI registers as `plugin:kiro/kiro` and provides streaming single chat in global and scoped modes.
 
+Agent management provides **Sign in** and **Usage** with a telemetry-capable Studio host. Kiro whoami identifies the native account. The native /usage command supplies credit usage.
+
 ## Setup
 
 1. Install and enable this plugin in Studio’s Plugin Center.
