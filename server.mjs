@@ -1,3 +1,4 @@
+import { approvalScope } from './sdk/harness/approval.mjs'
 import { kiroQuota } from './account.mjs'
 import { readCliJson, terminalAccount } from './sdk/harness/agent-account.mjs'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
@@ -149,6 +150,7 @@ async function toolPermission(params, run, signal) {
   const title = typeof tool.title === 'string' && tool.title.trim() ? tool.title.trim().slice(0, 300) : 'Kiro tool permission'
   try {
     const decision = await run.interactions.approve({
+      ...approvalScope([tool.kind, tool.title, tool.locations], tool.rawInput),
       operationId: tool.toolCallId,
       title,
       details: title,
