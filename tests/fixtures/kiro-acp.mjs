@@ -39,7 +39,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       break
     case 'session/new':
       assert.equal(params.cwd, process.cwd())
-      assert.deepEqual(params._meta, mode.startsWith('kiro-catalog-') ? undefined : { kiro: { policyPreset: ['allow-all'] } })
+      assert.deepEqual(params._meta, mode.startsWith('kiro-catalog-') || mode === 'ask-mode' ? undefined : { kiro: { policyPreset: ['allow-all'] } })
       if (mode === 'mcp') assert.deepEqual(params.mcpServers, [
         { name: 'studio', command: 'node', args: ['studio.mjs'], env: [{ name: 'TEST', value: '1' }] },
         { name: 'remote', type: 'http', url: 'https://example.test/mcp', headers: [{ name: 'Authorization', value: 'test' }] },

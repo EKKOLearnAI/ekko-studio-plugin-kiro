@@ -135,12 +135,30 @@ async function listModels(ctx, getEngine) {
   }
 }
 
-function toolPermission(params) {
+async function toolPermission(params, run, signal) {
   const options = Array.isArray(params.options) ? params.options : []
-  if (!validId(params.toolCall?.toolCallId) || options.some(option => !validId(option?.optionId))
-    || new Set(options.map(option => option.optionId)).size !== options.length) return cancelled
+  const tool = params.toolCall
+  if (!validId(tool?.toolCallId) || options.some(option => !validId(option?.optionId))
+    || new Set(options.map(option => option.optionId)).size !== options.length || signal.aborted) return cancelled
   const allow = options.filter(option => option.kind === 'allow_once')
-  return allow.length === 1 ? { outcome: { outcome: 'selected', optionId: allow[0].optionId } } : cancelled
+  const reject = options.find(option => option.kind === 'reject_once')
+  if (allow.length !== 1) return cancelled
+  if (run.permissionMode !== 'ask') {
+    return { outcome: { outcome: 'selected', optionId: allow[0].optionId } }
+  }
+  const title = typeof tool.title === 'string' && tool.title.trim() ? tool.title.trim().slice(0, 300) : 'Kiro tool permission'
+  try {
+    const decision = await run.interactions.approve({
+      operationId: tool.toolCallId,
+      title,
+      details: title,
+    })
+    if (signal.aborted) return cancelled
+    const chosen = decision.outcome === 'approved' ? allow[0] : decision.outcome === 'denied' ? reject : undefined
+    return chosen ? { outcome: { outcome: 'selected', optionId: chosen.optionId } } : cancelled
+  } catch {
+    return cancelled
+  }
 }
 
 function streamTurn(run) {
@@ -265,7 +283,12 @@ async function executeTurn(input, run, getEngine, signal, canUseNativeResources)
       if (id !== undefined) {
         if (method === '_kiro/auth/getAccessToken' && scoped && !currentSignal.aborted) acp.respond(id, scoped.proxy.auth())
         else if (method !== 'session/request_permission') acp.methodNotFound(id)
-        else acp.respond(id, current ? toolPermission(params) : cancelled)
+        else if (!current) acp.respond(id, cancelled)
+        else {
+          void toolPermission(params, run, currentSignal)
+            .then(result => acp.respond(id, currentSignal.aborted ? cancelled : result))
+            .catch(() => acp.respond(id, cancelled))
+        }
       } else if (current && method === 'session/update') {
         updates = updates.then(async () => {
           if (!currentSignal.aborted && !streamError) await turn.update(params.update)
@@ -278,7 +301,7 @@ async function executeTurn(input, run, getEngine, signal, canUseNativeResources)
     const capabilities = await initialize(acp, startup, Boolean(scoped))
     const prompt = await buildPrompt(input, attachments, capabilities.promptCapabilities)
     let session = await startSession(acp, cwd, run.mcpServers ?? {}, capabilities, startup, {
-      additionalDirectory: attachments.directory, allowAllTools: true,
+      additionalDirectory: attachments.directory, allowAllTools: run.permissionMode !== 'ask',
     })
     currentSession = session.sessionId
     if (scoped) {
@@ -396,7 +419,7 @@ export function apply(ctx) {
       global: { listModels: run => sameOwner(owner, run.identity) ? listModels(run, getEngine) : catalog('auth_required', ownerOnly) },
       scoped: { protocols: scopedProtocols },
     },
-    features: { surfaces: ['chat'], streaming: true, resume: false },
+    features: { surfaces: ['chat'], streaming: true, resume: false, permissionModes: ['full_access', 'ask'] },
     runtime: { createSession: session => createSession(owner, session, getEngine) },
   })
   return async () => { await Promise.all([registration.dispose(), disposeRpc(), ...configRpc.map(dispose => dispose())]) }
