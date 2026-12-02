@@ -86,7 +86,7 @@ async function fixture(t, gateway) {
   return { root, definition }
 }
 
-async function turn(definition, root, model, asset) {
+async function turn(definition, root, model, asset, approvals) {
   const paths = { runtimeDir: join(root, 'runtime-' + model.model), workspaceDir: join(root, 'work-' + model.model) }
   await mkdir(paths.workspaceDir)
   await writeFile(join(paths.workspaceDir, 'note.txt'), 'native file result ' + model.model)
@@ -95,7 +95,8 @@ async function turn(definition, root, model, asset) {
   const events = []
   const run = {
     identity, paths, mode: 'scoped', model, lifecycle, signal: controller.signal, deadlineAt: Date.now() + 20_000,
-    mcpServers: {}, interactions: { async approve() { assert.fail('Tool calls must not prompt in Studio.') } },
+    mcpServers: {}, permissionMode: approvals ? 'ask' : 'full_access',
+    interactions: approvals ?? { async approve() { assert.fail('Tool calls must not prompt in Studio.') } },
     output: { async emit(event) { events.push(event) } },
     attachments: {
       async resolve() { return { name: 'test.png', mediaType: 'image/png', size: asset.length } },
@@ -176,3 +177,27 @@ test('official Kiro CLI runs shell and file tools without approval in concurrent
       assert.deepEqual(await readdir(run.paths.runtimeDir), [])
     }
   })
+
+test('official Kiro waits for Studio before a scoped file write', { skip: !native, timeout: 45_000 }, async t => {
+  const upstream = await startServer(t, async (req, res) => {
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    const body = JSON.parse(raw)
+    if (body.messages.some(message => message.role === 'tool')) stream(res, [{ content: 'Done' }], 'stop')
+    else stream(res, [{ tool_calls: [{ index: 0, id: 'write', function: {
+      name: 'fs_write', arguments: JSON.stringify({ path: 'approval.txt', text: 'approved' }),
+    } }] }], 'tool_calls')
+  })
+  const { root, definition } = await fixture(t, upstream)
+  for (const outcome of ['denied', 'approved']) {
+    let requests = 0
+    const run = await turn(definition, root, bindModel(upstream, 'write-' + outcome), undefined,
+      { async approve() { requests++; return { outcome } } })
+    t.after(run.dispose)
+    await run.invoke()
+    assert.equal(requests, 1)
+    const file = join(run.paths.workspaceDir, 'approval.txt')
+    if (outcome === 'approved') assert.equal(await readFile(file, 'utf8'), 'approved')
+    else await assert.rejects(readFile(file), { code: 'ENOENT' })
+  }
+})

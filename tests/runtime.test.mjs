@@ -84,6 +84,13 @@ test('streams the selected model and auto-approves only offered one-time grants 
   const mismatched = await chat(definition, root, 'mismatch', { model: 'model-b' })
   await assert.rejects(mismatched.session.run(input, mismatched.ctx), /did not confirm/)
   assert.equal(mismatched.events.length, 0)
+  const askRun = await chat(definition, root, 'ask-mode')
+  let askCalls = 0
+  askRun.ctx.permissionMode = 'ask'
+  askRun.ctx.interactions = { async approve() { askCalls += 1; return { outcome: 'denied' } } }
+  const askResult = await askRun.session.run(input, askRun.ctx)
+  assert.equal(askCalls, 1)
+  assert.equal(askResult.content[0].text, 'model-a:deny')
 })
 
 test('passes image and file bytes and removes private attachment staging', nativeFixture, async t => {
